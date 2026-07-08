@@ -1,0 +1,81 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Apartment {
+  id String @id @default(cuid())
+
+  // URL-safe unique identifier derived from street + borough
+  slug String @unique
+
+  // Core address
+  name    String? // Building name if known, otherwise null
+  street  String // e.g. "830 AMSTERDAM AVE"
+  city    String  @default("New York")
+  state   String  @default("NY")
+  zipCode String?
+
+  // Borough info
+  borough     String? // Full name: Manhattan, Brooklyn, Queens, Bronx, Staten Island
+  boroughCode String? // PLUTO abbreviation: MN, BX, BK, QN, SI
+
+  // Geographic coordinates
+  latitude  Float?
+  longitude Float?
+
+  // Building metadata (from NYC PLUTO)
+  neighborhood String? // NTA neighborhood name
+  description  String?
+  floors       Int?
+  units        Int? // Residential unit count
+  yearBuilt    Int?
+
+  // Aggregate stats (updated when reviews land)
+  reviewCount Int    @default(0)
+  avgRating   Float?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Performance indexes
+  @@index([street])
+  @@index([borough])
+  @@index([zipCode])
+  @@index([latitude, longitude])
+  @@index([neighborhood])
+  @@index([boroughCode])
+  @@index([yearBuilt])
+}
+
+model User {
+  id             String  @id @default(cuid())
+  email          String  @unique
+  passwordHash   String? // Nullable because of Google Auth
+  firstName      String
+  lastName       String
+  profilePicture String?
+  googleId       String? @unique
+  emailVerified  Boolean @default(false)
+
+  refreshTokens RefreshToken[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model RefreshToken {
+  id          String   @id @default(cuid())
+  hashedToken String
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  revoked     Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([userId])
+}
